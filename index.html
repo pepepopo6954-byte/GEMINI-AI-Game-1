@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>JS Horror Raycaster</title>
+    <style>
+        body { margin: 0; background: black; overflow: hidden; font-family: 'Courier New', Courier, monospace; }
+        canvas { display: block; filter: contrast(1.2) brightness(0.8) sepia(0.2); }
+        #ui { position: absolute; bottom: 20px; left: 20px; color: red; text-shadow: 2px 2px black; }
+    </style>
+</head>
+<body>
+    <div id="ui">BATTERY: <span id="batt">100</span>%<br>WASD to Move | Q/E to Rotate</div>
+    <canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const battDisp = document.getElementById('batt');
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// 1 = Wall, 0 = Path, 2 = The Entity
+const map = [
+    [1,1,1,1,1,1,1,1,1,1],
+    [1,0,0,0,0,1,0,0,0,1],
+    [1,0,1,1,0,1,0,1,0,1],
+    [1,0,1,0,0,0,0,1,0,1],
+    [1,0,0,0,1,1,0,0,0,1],
+    [1,1,1,0,0,0,0,1,1,1],
+    [1,0,0,0,0,2,0,0,0,1],
+    [1,1,1,1,1,1,1,1,1,1],
+];
+
+let player = { x: 1.5, y: 1.5, dir: 0, rot: 0, battery: 100 };
+const FOV = Math.PI / 3;
+
+function draw() {
+    // Background (Ceiling & Floor)
+    ctx.fillStyle = '#050505'; ctx.fillRect(0, 0, canvas.width, canvas.height/2);
+    ctx.fillStyle = '#111'; ctx.fillRect(0, canvas.height/2, canvas.width, canvas.height/2);
+
+    for (let i = 0; i < canvas.width; i++) {
+        let rayAngle = (player.dir - FOV/2) + (i / canvas.width) * FOV;
+        let distance = 0;
+        let hitWall = false;
+        let wallType = 0;
+
+        let eyeX = Math.cos(rayAngle);
+        let eyeY = Math.sin(rayAngle);
+
+        while (!hitWall && distance < 15) {
+            distance += 0.05;
+            let testX = Math.floor(player.x + eyeX * distance);
+            let testY = Math.floor(player.y + eyeY * distance);
+
+            if (testX < 0 || testX >= 10 || testY < 0 || testY >= 8) {
+                hitWall = true; distance = 15;
+            } else if (map[testY][testX] > 0) {
+                hitWall = true;
+                wallType = map[testY][testX];
+            }
+        }
+
+        let ceiling = (canvas.height / 2) - canvas.height / distance;
+        let floor = canvas.height - ceiling;
+        let color = 255 / (1 + distance * distance * 0.1); // Flashlight falloff
+
+        ctx.strokeStyle = wallType === 2 ? `rgb(${color}, 0, 0)` : `rgb(${color},${color},${color})`;
+        ctx.beginPath();
+        ctx.moveTo(i, ceiling);
+        ctx.lineTo(i, floor);
+        ctx.stroke();
+    }
+
+    // Battery Drain
+    if(player.battery > 0) player.battery -= 0.01;
+    battDisp.innerText = Math.floor(player.battery);
+    
+    // Flickering Effect
+    if (Math.random() > 0.98) ctx.fillStyle = "rgba(0,0,0,0.5)";
+    
+    requestAnimationFrame(draw);
+}
+
+// Basic Movement
+window.addEventListener('keydown', e => {
+    let nx = player.x, ny = player.y;
+    if (e.key === 'w') { nx += Math.cos(player.dir) * 0.1; ny += Math.sin(player.dir) * 0.1; }
+    if (e.key === 's') { nx -= Math.cos(player.dir) * 0.1; ny -= Math.sin(player.dir) * 0.1; }
+    if (e.key === 'q') player.dir -= 0.1;
+    if (e.key === 'e') player.dir += 0.1;
+    
+    if (map[Math.floor(ny)][Math.floor(nx)] === 0) {
+        player.x = nx; player.y = ny;
+    }
+});
+
+draw();
+</script>
+</body>
+</html>
